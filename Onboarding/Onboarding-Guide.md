@@ -245,7 +245,50 @@ git log -1 --oneline feature/recover-local-main
 git status --short
 ```
 
-The new branch preserves the commits reachable from its tip. Staged, unstaged, and untracked work stays in the current checkout. Creating the branch makes no independent backup of that work. See the [Git branch documentation](https://git-scm.com/docs/git-branch).
+The new branch preserves the commits reachable from its tip. Staged, unstaged, and untracked work stays in the current checkout. Creating the branch makes no independent backup of that work. To put those edits aside, see [Save uncommitted work before switching tasks](#save-uncommitted-work-before-switching-tasks). See the [Git branch documentation](https://git-scm.com/docs/git-branch).
+
+### Save uncommitted work before switching tasks
+
+Start with the [three versions of `notes.md`](#unstage-changes-to-a-file) above: `Monday` is committed, `Tuesday` is staged, and `Friday` is on disk. Suppose you also have an untracked `idea.txt` and an ignored `local.log`. From the repository root, check what you want to put aside.
+
+```bash
+git status --short --ignored
+git diff --staged
+git diff
+cat idea.txt
+```
+
+In short status, `MM` means the tracked file has both staged and unstaged edits. `??` marks an untracked file and `!!` marks an ignored file. A default stash saves tracked edits. Include `--include-untracked` to save `idea.txt` too. Ignored files stay on disk with this option.
+
+```bash
+git stash push --include-untracked -m "onboarding notes before switching tasks"
+git status --short --ignored
+git stash list
+```
+
+Here, `notes.md` should now contain `Monday`, `idea.txt` should be absent, and `local.log` should still be present. When you return, check your branch and working tree first. Find the message in the list and substitute its current selector below. The numbers can change as entries are added or removed.
+
+```bash
+git status --short --branch
+git stash list
+git stash show --patch --include-untracked 'stash@{0}'
+```
+
+Once the patch and destination are correct, apply the entry. `--index` asks Git to restore the staging state as well as the working files. `apply` keeps the saved entry.
+
+```bash
+git stash apply --index 'stash@{0}'
+git status --short --ignored
+git diff --staged -- notes.md
+git diff -- notes.md
+cat idea.txt
+```
+
+On the original clean checkout, expect the staged diff to show `Monday` → `Tuesday` and the unstaged diff to show `Tuesday` → `Friday`. Check the contents of `idea.txt` against your original and confirm it is untracked again. If everything matches and you no longer need the copy, run `git stash list` again and use `git stash drop 'stash@{0}'` **only if that selector still identifies the verified entry**.
+
+If applying fails, keep the entry. Inspect the error, `git status`, both diffs, and any untracked paths before retrying. Some changes may already be present. Preserve competing file contents separately. For a merge conflict, reconcile the versions in the affected file, stage the resolution you want, and verify the result against the saved patch.
+
+A stash belongs to this local repository. An ordinary branch push transfers commits reachable from the branch. A fresh clone on another machine does not receive your stash list. See the [Git stash manual](https://git-scm.com/docs/git-stash).
 
 ### Recover a commit using the reflog
 
@@ -300,4 +343,4 @@ Clear communication keeps the practicum running smoothly, especially since the t
 
 ---
 
-_Last updated: November 2026_
+_Last updated: December 2026_
